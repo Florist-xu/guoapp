@@ -30,7 +30,7 @@ Size _miniSize(double ratio, double extent) =>
 
 class PictureInPicture extends ChangeNotifier {
   PictureInPicture._() {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (!_systemPlatform) return;
     AppDevice.channel.setMethodCallHandler(_handle);
     AppLifecycleListener(onStateChange: _lifecycleChanged);
     unawaited(_status());
@@ -38,19 +38,24 @@ class PictureInPicture extends ChangeNotifier {
 
   static final instance = PictureInPicture._();
 
+  static bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _systemPlatform =>
+      defaultTargetPlatform == TargetPlatform.android || _ios;
+
   void Function(String action)? onAction;
   bool _supported = false;
   bool _active = false;
   bool _pending = false;
   bool _leaving = false;
   bool _window = false;
+  bool _systemActive = false;
   double? _windowRatio;
   Timer? _timer;
   Map<String, Object>? _sent;
   ({Rect bounds, bool maximized, bool fullScreen})? _macRestore;
 
   bool get available => switch (defaultTargetPlatform) {
-    TargetPlatform.android => _supported,
+    TargetPlatform.android || TargetPlatform.iOS => _supported,
     TargetPlatform.windows || TargetPlatform.macOS => true,
     _ => false,
   };
@@ -59,7 +64,7 @@ class PictureInPicture extends ChangeNotifier {
   bool get leaving => _leaving;
   bool get window => _window;
 
-  bool get active => _active;
+  bool get active => _active || _systemActive;
 
   Future<void> _status() async {
     try {
@@ -77,7 +82,13 @@ class PictureInPicture extends ChangeNotifier {
     final arguments = call.arguments;
     switch (call.method) {
       case 'pictureInPictureChanged':
-        _setActive(arguments is Map && arguments['active'] == true);
+        final active = arguments is Map && arguments['active'] == true;
+        if (_ios) {
+          _systemActive = active;
+          notifyListeners();
+        } else {
+          _setActive(active);
+        }
       case 'pictureInPicturePending':
         _pending = true;
         notifyListeners();
@@ -114,8 +125,14 @@ class PictureInPicture extends ChangeNotifier {
     required bool hasPrevious,
     required bool hasNext,
     required bool autoEnter,
+    Future<int>? handle,
   }) {
-    if (defaultTargetPlatform != TargetPlatform.android || !_supported) return;
+    if (!_supported) return;
+    if (_ios) {
+      if (handle != null) unawaited(_updateIos(handle, playing));
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     final next = <String, Object>{
       ..._ratio(aspectRatio),
       'playing': playing,
@@ -132,7 +149,36 @@ class PictureInPicture extends ChangeNotifier {
     );
   }
 
+  Future<void> _updateIos(Future<int> handle, bool playing) async {
+    final int value;
+    try {
+      value = await handle;
+    } catch (_) {
+      return;
+    }
+    final next = <String, Object>{'handle': value, 'playing': playing};
+    if (mapEquals(next, _sent)) return;
+    _sent = next;
+    try {
+      await AppDevice.channel.invokeMethod<void>(
+        'updatePictureInPicture',
+        next,
+      );
+    } catch (_) {}
+  }
+
   void clear() {
+    if (_ios) {
+      if (_systemActive) {
+        unawaited(
+          AppDevice.channel
+              .invokeMethod<void>('exitPictureInPicture')
+              .catchError((Object _) {}),
+        );
+      }
+      _sent = null;
+      return;
+    }
     if (_sent == null) return;
     _sent = null;
     unawaited(
@@ -144,6 +190,7 @@ class PictureInPicture extends ChangeNotifier {
 
   Future<void> enter(double aspectRatio, {MiniWindowFrame? frame}) async {
     if (shown || !available) return;
+    if (_ios) return _enterIos();
     if (defaultTargetPlatform == TargetPlatform.android) {
       return _enterSystem(aspectRatio);
     }
@@ -170,6 +217,14 @@ class PictureInPicture extends ChangeNotifier {
       _window = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _enterIos() async {
+    try {
+      await AppDevice.channel.invokeMapMethod<String, dynamic>(
+        'enterPictureInPicture',
+      );
+    } catch (_) {}
   }
 
   Future<void> _enterSystem(double aspectRatio) async {

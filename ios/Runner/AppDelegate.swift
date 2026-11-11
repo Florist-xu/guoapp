@@ -4,6 +4,7 @@ import DuanjuCore
 import CFNetwork
 import AVFoundation
 import MediaPlayer
+import media_kit_video
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -31,6 +32,12 @@ import MediaPlayer
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeviceSettings") {
       let channel = FlutterMethodChannel(name: "duanju/device", binaryMessenger: registrar.messenger())
+      SystemPictureInPicture.shared.onEvent = { event, values in
+        DispatchQueue.main.async {
+          channel.invokeMethod(event == "changed" ? "pictureInPictureChanged" : "pictureInPictureAction",
+                               arguments: values)
+        }
+      }
       channel.setMethodCallHandler { call, result in
         if call.method == "battery" {
           let device = UIDevice.current
@@ -61,6 +68,25 @@ import MediaPlayer
           if let original = self.originalBrightness { self.screen?.brightness = original }
           self.originalBrightness = nil
           result(true)
+          return
+        case "pictureInPictureStatus":
+          result(["supported": SystemPictureInPicture.supported])
+          return
+        case "updatePictureInPicture":
+          if let arguments {
+            let handle = (arguments["handle"] as? NSNumber)?.intValue ?? 0
+            SystemPictureInPicture.shared.update(handle: handle, playing: arguments["playing"] as? Bool ?? false)
+          }
+          result(nil)
+          return
+        case "enterPictureInPicture":
+          SystemPictureInPicture.shared.enter { started in
+            result(["requested": started])
+          }
+          return
+        case "exitPictureInPicture":
+          SystemPictureInPicture.shared.stop()
+          result(nil)
           return
         case "volume":
           result(Double(AVAudioSession.sharedInstance().outputVolume))

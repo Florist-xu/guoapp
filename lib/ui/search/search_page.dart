@@ -7,6 +7,7 @@ import '../../core_bridge.dart';
 import '../../drama_feed.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../search_series.dart';
 import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
@@ -236,7 +237,7 @@ class _SearchPageState extends State<SearchPage> {
               ),
               sliver: DramaSliverGrid(
                 width: constraints.maxWidth - inset * 2,
-                items: results.items,
+                items: groupSearchSeries(results.items),
                 autofocus: television,
                 heroScope: 'drama',
                 onOpen: _open,

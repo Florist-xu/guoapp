@@ -87,6 +87,16 @@ int? _seasonNumber(String label) {
   return number >= 1 && number <= _hongguoSeriesLimit ? number : null;
 }
 
+({String base, int season})? splitSeasonTitle(String title) {
+  final trimmed = title.trim();
+  final match = _seasonSuffix.firstMatch(trimmed);
+  if (match == null) return null;
+  final base = trimmed.substring(0, match.start).trim();
+  final season = _seasonNumber(match[1]!);
+  if (base.isEmpty || season == null) return null;
+  return (base: base, season: season);
+}
+
 HongguoSeriesInfo? hongguoSeriesInfo(Drama drama, {String? unit}) {
   if (drama.source != hongguoSourceId) return null;
   final title = drama.title.trim();
