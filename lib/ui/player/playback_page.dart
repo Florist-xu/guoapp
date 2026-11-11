@@ -94,6 +94,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
       playing: playing,
       hasPrevious: session.hasPrevious,
       hasNext: session.hasNext,
+      handle: session.player.handle,
       autoEnter:
           playing &&
           !_television &&
@@ -127,6 +128,12 @@ class _PlaybackPageState extends State<PlaybackPage> {
     switch (action) {
       case 'toggle':
         _session.togglePlayback();
+      case 'pause':
+        if (!_session.paused &&
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.resumed) {
+          _session.togglePlayback();
+        }
       case 'previous':
         unawaited(_session.previous());
       case 'next':
