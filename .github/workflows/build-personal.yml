@@ -19,6 +19,7 @@ permissions:
 env:
   GOPROXY: https://goproxy.cn,direct
   GOSUMDB: off
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 jobs:
   android:
@@ -49,7 +50,19 @@ jobs:
           packages: "platforms;android-36"
           accept-android-sdk-licenses: true
       - run: sdkmanager 'ndk;28.2.13676358'
-      - run: python scripts/build_android.py --sources guoapp-sources
+      - name: Diagnostics
+        run: |
+          nproc
+          free -h
+          df -h /
+      - name: Build Go native core
+        run: python scripts/build_native.py --platform android --abi arm64-v8a --abi armeabi-v7a --sources guoapp-sources
+      - name: Flutter pub get
+        run: flutter pub get
+      - name: Build APK
+        run: flutter build apk --release --split-per-abi --no-pub --target-platform android-arm64,android-arm --dart-define=APP_FLAVOR=hongguojian
+      - name: Package APK
+        run: python scripts/package_release.py --platform android --abi arm64-v8a --abi armeabi-v7a
       - uses: actions/upload-artifact@v4
         with:
           name: hongguojian-android-debugsigned
