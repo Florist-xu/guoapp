@@ -100,12 +100,6 @@ jobs:
             signing: ZHENGUOJIAN
     steps:
       - uses: actions/checkout@v4
-      - &checkout-sources
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/guoapp-sources
-          ssh-key: ${{ secrets.SOURCES_DEPLOY_KEY }}
-          path: guoapp-sources
       - &setup-python
         uses: actions/setup-python@v5
         with:
@@ -180,7 +174,6 @@ jobs:
     strategy: *editions
     steps:
       - uses: actions/checkout@v4
-      - *checkout-sources
       - *setup-go
       - *setup-python
       - *setup-flutter
@@ -213,7 +206,6 @@ jobs:
     strategy: *editions
     steps:
       - uses: actions/checkout@v4
-      - *checkout-sources
       - *setup-python
       - *setup-go
       - *setup-flutter
@@ -248,7 +240,6 @@ jobs:
     strategy: *editions
     steps:
       - uses: actions/checkout@v4
-      - *checkout-sources
       - *setup-python
       - *setup-go
       - *setup-flutter

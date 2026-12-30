@@ -45,4 +45,4 @@ desktop.ini
 native/go.work
 native/go.work.sum
 native/bridge/sources_gen.go
-/guoapp-sources/
+.workbuddy/
